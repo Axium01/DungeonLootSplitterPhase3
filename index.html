@@ -18,7 +18,7 @@
             <section class="party-setup">
                 <h2>Party Setup</h2>
                 <label for="party-num">Number of Party Members:</label>
-                <input type="number" id="party-num" name="party-num" min="1" step="1">
+                <input type="number" id="party-num" name="party-num" min="1" step="1" value="1">
                 <!-- errors all appear simultaneously as <p> -->
                 <div id="party-error">
                 </div>
@@ -67,19 +67,16 @@
             </section>
 
             <section class="reflection">
+                <button id="reset-button">Reset All Data</button>
                 <h2>Logic Explanation</h2>
-                <p>After the page loads (specifically for the event listeners), the Loot array is initialized as an empty array with nothing in it.</p>
-                <p>If the input in the Add Loot section is valid when the user adds loot with the Add Loot button, a new element with the data given (in the format {name: "x", value: y}) is made and pushed to the end of the array. Otherwise, an error is rendered.</p>
-                <p>After adding the loot, renderLoot() is run. If the user has previously split loot successfully, then the splitLoot() function is also run.</p>
-                <p>For rendering the array in the Loot List section, a for loop is used to simply go through the array while appending paragraph elements to the list container.</p>
-                <p>Paragraph elements added to said container are in the form of "Loot: x ($y)".</p>
-                <p>To get the total amount of the loot elements, a variable is used to keep track of how many times the previously mentioned for loop has run.</p>
-                <p>Splitting loot checks the party setup section and the Loot array.</p>
-                <p>If the input in the party setup section is less than 1 or not an number, or if there are no elements in the Loot array, then an error is rendered in the loot split section.</p>
-                <p>After the checks are made, the function uses an array (which is initialized at the start of the function) to distribute loot to the party, with equal value for each being prioritized.</p>
-                <p>Rendering the newly made array to the split loot section works mostly the same as rendering to the loot list, although another for loop is used to go through a party member's loot items so all of them are displayed properly.</p>
-                <p>Rendering the split loot works in this order: Member # > Loot (may take up multiple lines) > Member Total Value > hr > Member #...</p>
-
+                <p>The Loot array serves as the single source of truth because it stores all information about the items entered by the user, including their names, values, and quantities.</p>
+                <p>The functions retrieve and/or alter the data in it, but the array is bound to the program as a whole and not each function separately, so all functions have a consistent data source.</p>
+                <p>Loot Quantity was added by changing the structure of objects in the Loot array from {name: "X", value: Y} to {name: "X", value: Y, quantity: Z}.</p>
+                <p>Calculations for the split take quantity into account by simply multiplying the value to the quantity.</p>
+                <p>The program's state determines which elements are displayed and which actions are available to the user, with updateUI checking that state and updating the interface accordingly.</p>
+                <p>For example, the split results remain hidden when the Loot array is empty, and the Split Loot button is disabled when there are no items to distribute or the party size is invalid.</p>
+                <p>There's two instances where logic is used to stop invalid states. There is one instance in addLoot() that prevents adding invalid loot data, and another</p>
+                <p>in updateUI(), where it disables the code that renders the split loot values (replaces what would be rendered with -).</p>
             </section>
         </main>
     </body>

@@ -1,12 +1,22 @@
 // loot table that will be used
-const Loot = [];
+let Loot = [];
+let partySize = 1;
 
+// used for disabling or enabling split value rendering, as well as a few other things in the Split section
 let splitEnable = false;
 
+// set to true when invalid data is loaded, tells updateUI() not to remove the data error message until
+// a valid item is added to the array. the message disappears if the Loot array becomes empty as well
+let lootDataError = false;
+
+// storage key
+const STORAGE_KEY = "lootSplitterState";
+
 // event listeners
-document.getElementById("party-num").addEventListener("input", updateUI);
+document.getElementById("party-num").addEventListener("input", saveState);
 document.getElementById("loot-add-button").addEventListener("click", addLoot);
 document.getElementById("loot-split-button").addEventListener("click", updateUI);
+document.getElementById("reset-button").addEventListener("click", resetState);
 
 function updateUI() {
     // calculate totals
@@ -54,16 +64,25 @@ function updateUI() {
 
     // if the table would be empty due to no loot...
     if (Loot.length == 0) {
-        errorSend("list-error", "No Loot added.");
+        // this gets EVERY element with the class loot-header
+        document.querySelectorAll('.loot-header').forEach(element => {
+            element.hidden = true;
+        });
+        if (lootDataError == false) {
+            errorSend("list-error", "No Loot added.");
+        }
     } else {
-        errorSend("list-error", "[CLEAR]");
+        document.querySelectorAll('.loot-header').forEach(element => {
+            element.hidden = false;
+        });
+        if (lootDataError == false) {
+            errorSend("list-error", "[CLEAR]");
+        }   
     }
 
     listTotalHolder.innerText = `Total Loot: $${lootTotal}`;
-    
 
     // calculate split
-    let partySize = document.getElementById("party-num").value;
     const Party = [];
     for (let i = 1; i <= partySize; i++) {
         Party.push({
@@ -74,11 +93,13 @@ function updateUI() {
     }
     
     // validation goes in order of party size -> loot count
-    if (partySize == "" || isNaN(partySize) || partySize <= 0) {
+    if (isNaN(partySize) == true) {
+        errorSend("split-error", "Party count is not a number, is empty, or is less than 1!");
+        splitEnable = false;
+    } else if (partySize == "" || partySize <= 0) {
         errorSend("split-error", "Party count is not a number, is empty, or is less than 1!");
         splitEnable = false;
     } else if (Loot.length == 0) {
-        errorSend("split-error", "You must add at least 1 piece of loot!");
         splitEnable = false;
     } else {
         errorSend("split-error", "[CLEAR]");
@@ -131,8 +152,9 @@ function updateUI() {
 
     // split list
     let splitContainer = document.getElementById("split-log");
-    splitContainer.innerHTML = ""; //clean container out
+    splitContainer.innerHTML = ""; // clean container out
 
+    // this is for the split log rendering, which is a bit useless now but i wanted to keep it in
     if (splitEnable) {
         for (let i = 0; i < Party.length; i++) {
             let hr = document.createElement("hr");
@@ -140,12 +162,14 @@ function updateUI() {
             member.innerText = "Member " + Party[i].memberNumber;
             splitContainer.appendChild(member);
 
+            // this was for individual item rendering
             /*for (let j = 0; j < Party[i].lootGiven.length; j++) {
                 let loot = document.createElement("p");
                 loot.innerText = "Loot: " + Party[i].lootGiven[j];
                 splitContainer.appendChild(loot);
             }*/
 
+            // member total value 
             let memberTotal = document.createElement("p");
             memberTotal.innerText = "Total value: $" + Number(Party[i].totalValueGiven).toFixed(2);
             splitContainer.appendChild(memberTotal);
@@ -153,9 +177,8 @@ function updateUI() {
             splitContainer.appendChild(hr);
         }
     }
-    
-    
 
+    // split totals
     let splitTotalHolder = document.getElementById("total-holder-split");
     let lootPerHolder = document.getElementById("loot-per-member-holder");
 
@@ -170,7 +193,7 @@ function updateUI() {
     
 }
 
-// renders error messages on the page
+// renders error messages on the page separately from updateUI()
 // l = element to apply error to, e = error message
 // when using "[CLEAR]" for e, removes error message instead
 function errorSend(l, e) {
@@ -183,9 +206,6 @@ function errorSend(l, e) {
     }
 }
 
-// this line is specifically for showing the "No loot" error in the loot list section
-errorSend("list-error", "No loot added.")
-
 // helper function for getting the total value
 function getTotal() {
     let total = 0;
@@ -197,37 +217,150 @@ function getTotal() {
     return total;
 }
 
-// adds loot to the loot list, then calls renderLoot()
+// adds loot to the loot list, then saves state 
 function addLoot() {
     // input info (existing elements)
     let lootName = document.getElementById("lootName").value;
     let lootValue = document.getElementById("lootValue").value;
     let lootQuantity = document.getElementById("lootQuantity").value;
     
-    // validation
+    // validation 
+    // as a side effect to how this works, this prevents saving to state/overwriting state if the loot input was incorrect
     if (lootName == "" || lootValue == "" || lootQuantity == "") {
         errorSend("add-error", "Loot Name, Value, or Quantity is empty!");
         return;
-    } else if (isNaN(lootValue) || lootValue <= 0) {
+    } else if (isNaN(lootValue)) {
         errorSend("add-error", "Loot Value must be a number that is above 0.");
         return;
-    } else if (isNaN(lootQuantity) || lootQuantity <= 0) {
-        errorSend("add-error", "Loot Quantity must be a number that is above 0.");
+    } else if (lootValue <= 0) {
+        errorSend("add-error", "Loot Value must be a number that is above 0.");
+        return
+    } else if (isNaN(lootQuantity)) {
+        errorSend("add-error", "Loot Quantity must be a whole number that is above 0.");
+        return;
+    } else if (lootQuantity <= 0 || Number.isInteger(Number(lootQuantity)) == false) {
+        errorSend("add-error", "Loot Quantity must be a whole number that is above 0.");
         return;
     }
 
+    lootDataError = false; // this is done here so that other uses of saveState() don't delete the message
     errorSend("add-error", "[CLEAR]");
 
+    // move valid data to Loot array
     Loot.push({name: lootName, value: Number(lootValue).toFixed(2), quantity: Number(lootQuantity)});
 
-    //renderLoot();
+    saveState();
+}
+
+// removes loot from the Loot array, then saves state
+function removeLoot(index) {
+    Loot.splice(index, 1);
+    saveState();
+}
+
+// state functions (for saving, loading and resetting)
+
+// saves data to storage, also updates ui after saving
+// this runs after any input in party setup and after adding loot (if valid in addLoot())
+function saveState() {
+    // party validation, prevents overwriting if invalid
+    // also sends an error if something is wrong
+    let tempParty = document.getElementById("party-num");
+    if (isNaN(tempParty.value) == false) {
+        if (tempParty.value > 0 && Number.isInteger(Number(tempParty.value)) == true) {
+            partySize = tempParty.value;
+            errorSend("party-error", "[CLEAR]");
+        } else {
+            errorSend("party-error", "Party size must be a whole number above 0");
+        }
+    } else {
+        errorSend("party-error", "Party size must be a whole number above 0");
+    }
+    
+    // NOTE: the logic for handling loot saving validation is in addLoot()
+    // empty loot contents would just end up as an empty array, which is valid
+    let state = {loot: Loot, party: partySize}; 
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
     updateUI();
 }
 
-function removeLoot(index) {
-    Loot.splice(index, 1);
+// loads data from storage
+function restoreState() {
+    // this checks if there even IS data
+    if (localStorage.getItem(STORAGE_KEY) != null) {
+        // if the data is malformed, the page is brought to a default state and storage is cleared
+        try {
+            let state = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            let parsed = state.loot;
+
+            // validation, loot items that are invalid are cut out of calculations
+            // an error is displayed if any item is excluded
+            // note that invalid items get overwritten when the user takes an action that saves data (saveState), but do not if the user just refreshes the page again
+            // the above behavior is intended, and items are still excluded as they should be
+            if (Array.isArray(parsed)) {
+                for (let i = 0; i < parsed.length; i++) {
+                    const item = parsed[i];
+                    if (item.name == "" || item.value == "" || item.quantity == "") {
+                        errorSend("list-error", "Invalid data exists in the loot list, and some entries have been excluded.");
+                        lootDataError = true;
+                    } else if (isNaN(item.value) || isNaN(item.quantity)) {
+                        errorSend("list-error", "Invalid data exists in the loot list, and some entries have been excluded.");
+                        lootDataError = true;
+                    } else if (item.value <= 0 || item.quantity <= 0 || Number.isInteger(item.quantity) == false) {
+                        errorSend("list-error", "Invalid data exists in the loot list, and some entries have been excluded.");
+                        lootDataError = true;
+                    } else {
+                        Loot.push(parsed[i]);
+                    }
+                }
+            }
+
+            // validation for party size
+            // this one is slightly different as there were a few issues where party size would just be NaN for some reason
+            let partyElement = document.getElementById("party-num");
+
+            if (isNaN(state.party) == false) {
+                if (state.party >= 0 && Number.isInteger(Number(state.party)) == true) {
+                    partySize = state.party;
+                    partyElement.value = partySize; // non-default
+                } else {
+                    partyElement.value = partySize; // default
+                }
+            } else {
+                partyElement.value = partySize; // default
+            }
+
+            updateUI();
+        } catch (e) {
+            resetState();
+        }
+    } else {
+        updateUI(); // this still needs to run
+    }
+}
+
+// returns the page to it's initial state and clears any data in storage
+function resetState() {
+    // reset in-memory data
+    Loot.length = 0;
+    partySize = 1;
+    
+    // reset party-size field
+    let partyElement = document.getElementById("party-num");
+    partyElement.value = partySize;
+
+    // clear saved data
+    localStorage.removeItem(STORAGE_KEY);
+
+    // show default state
+    errorSend("party-error", "[CLEAR]");
+    errorSend("add-error", "[CLEAR]");
+    errorSend("list-error", "[CLEAR]");
+    errorSend("split-error", "[CLEAR]");
     updateUI();
 }
 
 // runs on start
-updateUI();
+restoreState();
